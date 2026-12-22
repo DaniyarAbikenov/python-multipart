@@ -557,7 +557,7 @@ class File:
             try:
                 self.logger.info("Opening file: %r", path)
                 tmp_file = open(path, "w+b")
-            except OSError:
+            except (OSError, ValueError):
                 tmp_file = None
 
                 self.logger.exception("Error opening temporary file")
@@ -566,7 +566,11 @@ class File:
             # Build options array.
             # Note that on Python 3, tempfile doesn't support byte names.  We
             # encode our paths using the default filesystem encoding.
-            suffix = self._ext.decode(sys.getfilesystemencoding()) if keep_extensions else None
+            try:
+                suffix = self._ext.decode(sys.getfilesystemencoding()) if keep_extensions else None
+            except UnicodeDecodeError:
+                self.logger.exception("Error decoding file extension")
+                raise FileError("Error decoding file extension: %r" % self._ext)
 
             if file_dir is None:
                 dir = None
@@ -581,7 +585,7 @@ class File:
             )
             try:
                 tmp_file = cast(BufferedRandom, tempfile.NamedTemporaryFile(suffix=suffix, delete=delete_tmp, dir=dir))
-            except OSError:
+            except (OSError, ValueError):
                 self.logger.exception("Error creating named temporary file")
                 raise FileError("Error creating named temporary file")
 

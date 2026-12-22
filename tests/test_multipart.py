@@ -7,7 +7,7 @@ import tempfile
 import unittest
 from io import BytesIO
 from typing import TYPE_CHECKING
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 import pytest
 import yaml
@@ -247,6 +247,32 @@ class TestFile(unittest.TestCase):
         # Write.
         with self.assertRaises(FileError):
             self.f.write(b"1234567890")
+
+    def test_keep_filename_with_nul_byte(self) -> None:
+        f = File(b"foo\x00bar.txt", config=self.c)
+        self.c["UPLOAD_DIR"] = self.d
+        self.c["UPLOAD_KEEP_FILENAME"] = True
+        self.c["MAX_MEMORY_FILE_SIZE"] = 5
+
+        with self.assertRaises(FileError):
+            f.write(b"1234567890")
+
+    def test_keep_extension_with_nul_byte(self) -> None:
+        f = File(b"foo.t\x00xt", config=self.c)
+        self.c["UPLOAD_KEEP_EXTENSIONS"] = True
+        self.c["MAX_MEMORY_FILE_SIZE"] = 5
+
+        with self.assertRaises(FileError):
+            f.write(b"1234567890")
+
+    def test_keep_extension_not_decodable(self) -> None:
+        f = File(b"foo.t\xffxt", config=self.c)
+        self.c["UPLOAD_KEEP_EXTENSIONS"] = True
+        self.c["MAX_MEMORY_FILE_SIZE"] = 5
+
+        with patch("sys.getfilesystemencoding", return_value="utf-8"):
+            with self.assertRaises(FileError):
+                f.write(b"1234567890")
 
     # TODO: test uploading two files with the same name.
 
